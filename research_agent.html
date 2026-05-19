@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Research Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,wght@0,300;0,500;0,700;1,300;1,500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --ink: #0f0e0c;
+  --paper: #f5f2ec;
+  --paper2: #edeae2;
+  --paper3: #e4e0d6;
+  --accent: #1a3a2a;
+  --accent2: #2d6a4f;
+  --gold: #b5813c;
+  --gold-lt: #f0e0bc;
+  --red: #8b2020;
+  --blue: #1a3060;
+  --muted: #6b6558;
+  --border: rgba(15,14,12,0.12);
+  --radius: 6px;
+  --font-head: 'Fraunces', Georgia, serif;
+  --font-mono: 'DM Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Layout */
+.shell { display: flex; flex-direction: column; min-height: 100vh; }
+.topbar {
+  background: var(--accent);
+  color: #d4c9b0;
+  padding: 0 24px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.topbar-title {
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 300;
+  letter-spacing: .02em;
+  color: #e8dfc8;
+}
+.topbar-subtitle { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #7a9080; }
+.main { display: flex; flex: 1; overflow: hidden; height: calc(100vh - 48px); }
+
+/* Sidebar */
+.sidebar {
+  width: 220px;
+  background: var(--accent);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 0;
+  border-right: 1px solid rgba(255,255,255,0.06);
+}
+.sidebar-section-label {
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #4a6858;
+  padding: 16px 20px 8px;
+}
+.nav-item {
+  padding: 9px 20px;
+  cursor: pointer;
+  color: #8aaa96;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all .15s;
+  border-left: 2px solid transparent;
+  user-select: none;
+}
+.nav-item:hover { color: #c8d8cc; background: rgba(255,255,255,0.04); }
+.nav-item.active { color: #e8dfc8; background: rgba(255,255,255,0.07); border-left-color: var(--gold); }
+.nav-icon { width: 16px; text-align: center; font-size: 14px; flex-shrink: 0; }
+.sidebar-bottom { margin-top: auto; padding: 16px 20px; }
+.api-label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #4a6858; margin-bottom: 6px; }
+#api-key-input {
+  width: 100%;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: #c8d8cc;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+}
+#api-key-input::placeholder { color: #3a5048; }
+#api-key-input:focus { border-color: rgba(255,255,255,0.2); }
+.api-status { font-size: 10px; color: #4a6858; margin-top: 4px; }
+.api-status.ok { color: #5a9070; }
+
+/* Content area */
+.content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.panel { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.panel.active { display: flex; }
+
+/* Panel header */
+.panel-header {
+  padding: 20px 28px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+  flex-shrink: 0;
+}
+.panel-title {
+  font-family: var(--font-head);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.panel-desc { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+/* Tab row */
+.tab-row {
+  display: flex;
+  gap: 2px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--paper2);
+  flex-shrink: 0;
+}
+.tab {
+  padding: 10px 16px;
+  font-size: 11px;
+  letter-spacing: .04em;
+  cursor: pointer;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  transition: all .15s;
+  user-select: none;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--accent); border-bottom-color: var(--gold); font-weight: 500; }
+
+/* Panel body */
+.panel-body { flex: 1; overflow-y: auto; padding: 24px 28px; }
+
+/* Form elements */
+.form-group { margin-bottom: 16px; }
+.form-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 11px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink);
+  outline: none;
+  transition: border .15s;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--accent2);
+  box-shadow: 0 0 0 2px rgba(45,106,79,0.1);
+}
+.form-textarea { resize: vertical; line-height: 1.6; }
+.form-row { display: flex; gap: 12px; }
+.form-row .form-group { flex: 1; }
+
+/* Buttons */
+.btn {
+  padding: 8px 18px;
+  border-radius: var(--radius);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .15s;
+  font-weight: 500;
+  letter-spacing: .03em;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #e8dfc8;
+}
+.btn-primary:hover { background: var(--accent2); }
+.btn-primary:disabled { opacity: .4; cursor: default; }
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--paper2); color: var(--ink); }
+.btn-gold {
+  background: var(--gold);
+  color: white;
+}
+.btn-gold:hover { background: #9a6d30; }
+.btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
+/* Output */
+.output-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-top: 20px;
+  overflow: hidden;
+}
+.output-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  background: var(--paper2);
+  border-bottom: 1px solid var(--border);
+}
+.output-card-title { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.output-card-actions { display: flex; gap: 6px; }
+.output-body {
+  padding: 18px 20px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  max-height: 500px;
+  overflow-y: auto;
+  min-height: 80px;
+}
+.output-body.empty {
+  color: var(--muted);
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80px;
+  font-size: 12px;
+}
+
+/* Spinner */
+.spinner {
+  display: inline-block;
+  width: 12px; height: 12px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Chat panel */
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.msg { display: flex; gap: 10px; }
+.msg-avatar {
+  width: 28px; height: 28px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.msg.user .msg-avatar { background: var(--accent); color: #e8dfc8; }
+.msg.ai .msg-avatar { background: var(--gold-lt); color: var(--gold); }
+.msg-content {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  max-width: 85%;
+}
+.msg.user .msg-content { background: var(--accent); color: #ddd9cc; border-color: transparent; }
+.chat-input-row {
+  padding: 16px 28px;
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.chat-input {
+  flex: 1;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+  resize: none;
+  line-height: 1.5;
+  min-height: 44px;
+  max-height: 160px;
+}
+.chat-input:focus { border-color: var(--accent2); }
+
+/* Citation result */
+.citation-result {
+  background: var(--gold-lt);
+  border: 1px solid rgba(181,129,60,0.3);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.7;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+}
+
+/* Tags */
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .05em;
+}
+.tag-green { background: #d4edda; color: #1a5c30; }
+.tag-amber { background: #fdf0d4; color: #7a5010; }
+.tag-blue { background: #d4e2f5; color: #1a3060; }
+.tag-red { background: #f5d4d4; color: #8b2020; }
+
+/* Upload zone */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--paper2);
+}
+.upload-zone:hover { border-color: var(--accent2); color: var(--ink); background: white; }
+.upload-zone .upload-icon { font-size: 28px; margin-bottom: 8px; }
+#pdf-file-input { display: none; }
+
+/* Model builder */
+.model-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.model-card-title { font-family: var(--font-head); font-size: 15px; color: var(--accent); margin-bottom: 4px; }
+.model-card-desc { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+/* Section divider */
+.section-divider {
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+  margin: 20px 0 14px;
+}
+
+/* History list */
+.history-item {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: white;
+  cursor: pointer;
+  transition: all .15s;
+}
+.history-item:hover { border-color: var(--accent2); }
+.history-item-title { font-size: 12px; font-weight: 500; color: var(--ink); margin-bottom: 2px; }
+.history-item-meta { font-size: 10px; color: var(--muted); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--paper3); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #c8c4ba; }
+
+/* Thinking indicator */
+.thinking { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+.thinking span {
+  width: 5px; height: 5px;
+  background: var(--gold);
+  border-radius: 50%;
+  animation: pulse 1.2s ease-in-out infinite;
+  opacity: .4;
+}
+.thinking span:nth-child(2) { animation-delay: .2s; }
+.thinking span:nth-child(3) { animation-delay: .4s; }
+@keyframes pulse { 0%,100%{opacity:.2;transform:scale(.8)} 50%{opacity:1;transform:scale(1)} }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Scholarium</div>
+  </div>
+  <div class="topbar-subtitle">Personal Research Agent</div>
+</div>
+
+<div class="main">
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-section-label">Writing</div>
+  <div class="nav-item active" onclick="showPanel('write')">
+    <span class="nav-icon">✍</span> Paper Writing
+  </div>
+  <div class="nav-item" onclick="showPanel('outline')">
+    <span class="nav-icon">📋</span> Outlines
+  </div>
+  <div class="nav-item" onclick="showPanel('lit')">
+    <span class="nav-icon">📚</span> Literature Review
+  </div>
+  <div class="nav-item" onclick="showPanel('cite')">
+    <span class="nav-icon">📖</span> Citations
+  </div>
+
+  <div class="sidebar-section-label">Research</div>
+  <div class="nav-item" onclick="showPanel('search')">
+    <span class="nav-icon">🔍</span> Paper Search
+  </div>
+  <div class="nav-item" onclick="showPanel('pdf')">
+    <span class="nav-icon">📄</span> Analyse PDF
+  </div>
+  <div class="nav-item" onclick="showPanel('chat')">
+    <span class="nav-icon">💬</span> Research Chat
+  </div>
+
+  <div class="sidebar-section-label">Analysis</div>
+  <div class="nav-item" onclick="showPanel('data')">
+    <span class="nav-icon">📊</span> Data Analysis
+  </div>
+  <div class="nav-item" onclick="showPanel('models')">
+    <span class="nav-icon">🧬</span> Research Models
+  </div>
+  <div class="nav-item" onclick="showPanel('stats')">
+    <span class="nav-icon">📐</span> Stats & Methods
+  </div>
+
+  <div class="sidebar-bottom">
+    <div class="api-label">Anthropic API Key</div>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." oninput="saveKey(this.value)"/>
+    <div class="api-status" id="api-status">Not set — enter key above</div>
+  </div>
+</div>
+
+<!-- Content -->
+<div class="content">
+
+<!-- ===== WRITE ===== -->
+<div class="panel active" id="panel-write">
+  <div class="panel-header">
+    <div class="panel-title">Paper Writing</div>
+    <div class="panel-desc">Draft, improve, and polish academic text — sections, arguments, transitions, and more.</div>
+  </div>
+  <div class="tab-row">
+    <div class="tab active" onclick="switchTab('write','draft')">Draft Section</div>
+    <div class="tab" onclick="switchTab('write','improve')">Improve Writing</div>
+    <div class="tab" onclick="switchTab('write','abstract')">Abstract</div>
+    <div class="tab" onclick="switchTab('write','argument')">Strengthen Argument</div>
+  </div>
+  <div class="panel-body">
+
+    <!-- Draft -->
+    <div id="write-draft">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Section to write</label>
+          <select class="form-select" id="w-section">
+            <option>Introduction</option><option>Literature Review</option><option>Methodology</option>
+            <option>Results</option><option>Discussion</option><option>Conclusion</option><option>Custom section</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Discipline</label>
+          <input class="form-input" id="w-discipline" placeholder="e.g. Environmental science"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target journal style</label>
+          <select class="form-select" id="w-journal">
+            <option>Nature / Science (concise)</option><option>IEEE (technical)</option>
+            <option>APA humanities</option><option>Social sciences</option><option>Medical / clinical</option><option>General academic</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Paper topic / thesis</label>
+        <textarea class="form-textarea" id="w-topic" rows="2" placeholder="e.g. The effect of microplastic exposure on coral reef resilience in the Indo-Pacific"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Key points to include</label>
+        <textarea class="form-textarea" id="w-points" rows="3" placeholder="List the main ideas, findings, or arguments this section should cover..."></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runWrite('draft')" id="btn-write-draft">Generate Draft</button>
+        <button class="btn btn-ghost" onclick="clearOutput('write-output')">Clear</button>
+      </div>
+    </div>
+
+    <!-- Improve -->
+    <div id="write-improve" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Paste your text</label>
+        <textarea class="form-textarea" id="w-improve-text" rows="6" placeholder="Paste the paragraph(s) you want to improve..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Goal</label>
+          <select class="form-select" id="w-improve-goal">
+            <option>Academic tone & register</option><option>Clarity & concision</option>
+            <option>Argument flow & logic</option><option>Transitions & cohesion</option><option>Reduce passive voice</option><option>All of the above</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Discipline</label>
+          <input class="form-input" id="w-improve-disc" placeholder="e.g. Economics"/>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runWrite('improve')" id="btn-write-improve">Improve Text</button>
+      </div>
+    </div>
+
+    <!-- Abstract -->
+    <div id="write-abstract" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Paper title</label>
+        <input class="form-input" id="w-abs-title" placeholder="Full paper title"/>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Background / problem</label>
+          <textarea class="form-textarea" id="w-abs-bg" rows="2" placeholder="What problem does this address?"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Methods</label>
+          <textarea class="form-textarea" id="w-abs-method" rows="2" placeholder="Study design, data, analysis..."></textarea>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Key findings</label>
+          <textarea class="form-textarea" id="w-abs-findings" rows="2" placeholder="What did you find?"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Abstract style</label>
+          <select class="form-select" id="w-abs-style">
+            <option>Structured (IMRAD)</option><option>Unstructured (narrative)</option><option>Extended (conference)</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runWrite('abstract')" id="btn-write-abstract">Write Abstract</button>
+      </div>
+    </div>
+
+    <!-- Argument -->
+    <div id="write-argument" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Your main claim or thesis</label>
+        <textarea class="form-textarea" id="w-arg-claim" rows="2" placeholder="State your central argument..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Supporting evidence you have</label>
+        <textarea class="form-textarea" id="w-arg-evidence" rows="3" placeholder="Summarise your evidence, data, or method..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Discipline</label>
+        <input class="form-input" id="w-arg-disc" placeholder="e.g. Political science"/>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runWrite('argument')" id="btn-write-argument">Analyse & Strengthen</button>
+      </div>
+    </div>
+
+    <div id="write-output"></div>
+  </div>
+</div>
+
+<!-- ===== OUTLINE ===== -->
+<div class="panel" id="panel-outline">
+  <div class="panel-header">
+    <div class="panel-title">Outlines</div>
+    <div class="panel-desc">Generate detailed hierarchical outlines for any academic paper type.</div>
+  </div>
+  <div class="panel-body">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Paper type</label>
+        <select class="form-select" id="o-type">
+          <option>Research paper</option><option>Literature review</option><option>Thesis chapter</option>
+          <option>Conference paper</option><option>Book chapter</option><option>Systematic review</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Discipline</label>
+        <input class="form-input" id="o-disc" placeholder="e.g. Cognitive neuroscience"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Length</label>
+        <select class="form-select" id="o-length">
+          <option>Short (1,000–3,000 words)</option><option>Medium (4,000–8,000 words)</option><option>Long (9,000+ words)</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Research topic / thesis statement</label>
+      <textarea class="form-textarea" id="o-topic" rows="2" placeholder="e.g. How working memory capacity mediates the relationship between anxiety and academic performance in undergraduate students"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Research questions (optional)</label>
+      <textarea class="form-textarea" id="o-rq" rows="2" placeholder="List your RQs or hypotheses..."></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runOutline()" id="btn-outline">Generate Outline</button>
+    </div>
+    <div id="outline-output"></div>
+  </div>
+</div>
+
+<!-- ===== LIT REVIEW ===== -->
+<div class="panel" id="panel-lit">
+  <div class="panel-header">
+    <div class="panel-title">Literature Review</div>
+    <div class="panel-desc">Structure your review, identify themes, synthesise sources, and find research gaps.</div>
+  </div>
+  <div class="tab-row">
+    <div class="tab active" onclick="switchTab('lit','structure')">Structure</div>
+    <div class="tab" onclick="switchTab('lit','synthesise')">Synthesise Sources</div>
+    <div class="tab" onclick="switchTab('lit','gap')">Find Gaps</div>
+  </div>
+  <div class="panel-body">
+    <div id="lit-structure">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Research topic</label>
+          <textarea class="form-textarea" id="lit-topic" rows="2" placeholder="e.g. Explainability methods for deep learning in medical imaging"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Discipline / field</label>
+          <input class="form-input" id="lit-disc" placeholder="e.g. Medical AI"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Scope / time frame</label>
+          <input class="form-input" id="lit-scope" placeholder="e.g. 2018–2024, English journals"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your research angle or gap</label>
+          <textarea class="form-textarea" id="lit-gap" rows="2" placeholder="What makes your work novel?"></textarea>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runLit('structure')" id="btn-lit-structure">Generate Structure</button>
+      </div>
+    </div>
+    <div id="lit-synthesise" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Paste your source notes or summaries</label>
+        <textarea class="form-textarea" id="lit-sources" rows="6" placeholder="Paste summaries, quotes, or notes from multiple papers — one per line or separated by ---"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your thesis / argument to synthesise around</label>
+        <textarea class="form-textarea" id="lit-thesis" rows="2" placeholder="What argument should these sources support?"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runLit('synthesise')" id="btn-lit-synthesise">Synthesise</button>
+      </div>
+    </div>
+    <div id="lit-gap" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Paste existing literature summary or abstract collection</label>
+        <textarea class="form-textarea" id="lit-existing" rows="6" placeholder="Paste summaries of papers you've read..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your study focus</label>
+        <input class="form-input" id="lit-focus" placeholder="e.g. Real-time XAI for radiologists"/>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runLit('gap')" id="btn-lit-gap">Identify Gaps</button>
+      </div>
+    </div>
+    <div id="lit-output"></div>
+  </div>
+</div>
+
+<!-- ===== CITATIONS ===== -->
+<div class="panel" id="panel-cite">
+  <div class="panel-header">
+    <div class="panel-title">Citations</div>
+    <div class="panel-desc">Format references, answer citation questions, or convert between styles.</div>
+  </div>
+  <div class="panel-body">
+    <div class="form-group">
+      <label class="form-label">Paste references or ask a citation question</label>
+      <textarea class="form-textarea" id="cite-input" rows="5" placeholder="Paste a reference list to format, or ask: 'How do I cite a preprint in APA 7?' or 'Convert this to Chicago author-date:'"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Citation style</label>
+        <select class="form-select" id="cite-style">
+          <option>APA 7th</option><option>MLA 9th</option><option>Chicago 17th (Notes-Bibliography)</option>
+          <option>Chicago 17th (Author-Date)</option><option>Vancouver</option><option>Harvard</option><option>IEEE</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Source types</label>
+        <input class="form-input" id="cite-types" placeholder="e.g. journal article, book chapter, website"/>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runCite()" id="btn-cite">Format Citations</button>
+    </div>
+    <div id="cite-output"></div>
+  </div>
+</div>
+
+<!-- ===== SEARCH ===== -->
+<div class="panel" id="panel-search">
+  <div class="panel-header">
+    <div class="panel-title">Paper Search</div>
+    <div class="panel-desc">Generate optimised search strategies and Boolean queries for databases like Scopus, Web of Science, PubMed.</div>
+  </div>
+  <div class="panel-body">
+    <div class="form-group">
+      <label class="form-label">Research topic</label>
+      <textarea class="form-textarea" id="search-topic" rows="2" placeholder="e.g. The impact of remote work on employee well-being and productivity post-COVID-19"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Target databases</label>
+        <select class="form-select" id="search-db">
+          <option>Scopus + Web of Science</option><option>PubMed / MEDLINE</option><option>Google Scholar</option>
+          <option>PsycINFO</option><option>IEEE Xplore</option><option>SSRN</option><option>All major databases</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Time scope</label>
+        <input class="form-input" id="search-scope" placeholder="e.g. 2019–2024"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Inclusion / exclusion criteria</label>
+        <input class="form-input" id="search-criteria" placeholder="e.g. English only, peer-reviewed, empirical studies"/>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runSearch()" id="btn-search">Generate Search Strategy</button>
+    </div>
+    <div id="search-output"></div>
+  </div>
+</div>
+
+<!-- ===== PDF ANALYSE ===== -->
+<div class="panel" id="panel-pdf">
+  <div class="panel-header">
+    <div class="panel-title">Analyse PDF</div>
+    <div class="panel-desc">Upload a paper PDF — extract key findings, critique methods, generate summaries, or compare papers.</div>
+  </div>
+  <div class="panel-body">
+    <div class="upload-zone" onclick="document.getElementById('pdf-file-input').click()">
+      <div class="upload-icon">📄</div>
+      <div style="font-weight:500;margin-bottom:4px">Drop a PDF here or click to upload</div>
+      <div style="font-size:11px;color:var(--muted)">Supports single papers or multiple for comparison</div>
+    </div>
+    <input type="file" id="pdf-file-input" accept=".pdf" multiple onchange="handlePdfUpload(event)"/>
+    <div id="pdf-file-list" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
+    <div class="form-group" style="margin-top:16px">
+      <label class="form-label">What to do with this paper</label>
+      <select class="form-select" id="pdf-task">
+        <option>Summarise — key findings, methods, contributions</option>
+        <option>Critical review — strengths, weaknesses, limitations</option>
+        <option>Extract methodology — detailed methods summary</option>
+        <option>Extract data & results — tables, statistics, findings</option>
+        <option>Identify gaps — what is missing or unexplored</option>
+        <option>Compare multiple papers — themes, agreements, contradictions</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Additional instructions (optional)</label>
+      <textarea class="form-textarea" id="pdf-instructions" rows="2" placeholder="e.g. Focus on the statistical methods used, or: How does this relate to climate change adaptation?"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runPdf()" id="btn-pdf">Analyse Paper</button>
+    </div>
+    <div id="pdf-output"></div>
+  </div>
+</div>
+
+<!-- ===== CHAT ===== -->
+<div class="panel" id="panel-chat" style="overflow:hidden;">
+  <div class="panel-header" style="flex-shrink:0">
+    <div class="panel-title">Research Chat</div>
+    <div class="panel-desc">Free-form conversation — ask anything about your research, get expert feedback, or think through ideas.</div>
+  </div>
+  <div class="chat-messages" id="chat-messages">
+    <div class="msg ai">
+      <div class="msg-avatar">S</div>
+      <div class="msg-content">Hello! I'm your research assistant. Ask me anything — methodology questions, theoretical frameworks, feedback on arguments, how to approach a research problem, or anything else about your work.</div>
+    </div>
+  </div>
+  <div class="chat-input-row">
+    <textarea class="chat-input" id="chat-input" placeholder="Ask anything about your research..." rows="1" onkeydown="chatKeydown(event)" oninput="autoResize(this)"></textarea>
+    <button class="btn btn-primary" onclick="sendChat()" id="btn-chat">Send</button>
+    <button class="btn btn-ghost" onclick="clearChat()">Clear</button>
+  </div>
+</div>
+
+<!-- ===== DATA ANALYSIS ===== -->
+<div class="panel" id="panel-data">
+  <div class="panel-header">
+    <div class="panel-title">Data Analysis</div>
+    <div class="panel-desc">Get analysis plans, interpret results, write up findings, or generate Python/R code for your analysis.</div>
+  </div>
+  <div class="tab-row">
+    <div class="tab active" onclick="switchTab('data','plan')">Analysis Plan</div>
+    <div class="tab" onclick="switchTab('data','code')">Generate Code</div>
+    <div class="tab" onclick="switchTab('data','interpret')">Interpret Results</div>
+    <div class="tab" onclick="switchTab('data','writeup')">Write Up Findings</div>
+  </div>
+  <div class="panel-body">
+    <div id="data-plan">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Research question / hypothesis</label>
+          <textarea class="form-textarea" id="da-rq" rows="2" placeholder="e.g. Does daily step count predict depression severity in adults aged 40–65?"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Data you have</label>
+          <textarea class="form-textarea" id="da-data" rows="2" placeholder="Describe your dataset: sample, variables, type..."></textarea>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Study design</label>
+          <select class="form-select" id="da-design">
+            <option>Cross-sectional survey</option><option>Longitudinal / cohort</option><option>Randomised controlled trial</option>
+            <option>Quasi-experimental</option><option>Case-control</option><option>Mixed methods</option><option>Secondary data analysis</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Preferred software</label>
+          <select class="form-select" id="da-software">
+            <option>Python (pandas/scipy/sklearn)</option><option>R (tidyverse)</option><option>SPSS</option><option>Stata</option><option>Any / agnostic</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runData('plan')" id="btn-data-plan">Generate Analysis Plan</button>
+      </div>
+    </div>
+
+    <div id="data-code" style="display:none">
+      <div class="form-group">
+        <label class="form-label">What analysis / task do you need code for?</label>
+        <textarea class="form-textarea" id="da-code-task" rows="3" placeholder="e.g. Multiple linear regression with heteroskedasticity-robust SEs, then a residual plot — Python pandas/statsmodels, data is in 'data.csv' with columns: age, steps, PHQ9_score, sex, BMI"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Language</label>
+          <select class="form-select" id="da-code-lang">
+            <option>Python</option><option>R</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Style</label>
+          <select class="form-select" id="da-code-style">
+            <option>Well-commented for learning</option><option>Clean production code</option><option>Jupyter-notebook cells</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runData('code')" id="btn-data-code">Generate Code</button>
+      </div>
+    </div>
+
+    <div id="data-interpret" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Paste your output / results</label>
+        <textarea class="form-textarea" id="da-results" rows="5" placeholder="Paste regression output, ANOVA table, descriptive stats, etc."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Statistical test / model used</label>
+          <input class="form-input" id="da-test" placeholder="e.g. Multiple linear regression, logistic regression"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Research context</label>
+          <input class="form-input" id="da-context" placeholder="e.g. Testing effect of X on Y in population Z"/>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runData('interpret')" id="btn-data-interpret">Interpret Results</button>
+      </div>
+    </div>
+
+    <div id="data-writeup" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Key results to write up</label>
+        <textarea class="form-textarea" id="da-wu-results" rows="4" placeholder="Paste or describe your findings, statistics, tables..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Journal style</label>
+          <select class="form-select" id="da-wu-style">
+            <option>APA (social/behavioural science)</option><option>Nature/Science (concise)</option>
+            <option>Medical/clinical (CONSORT)</option><option>Technical/engineering (IEEE)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Section</label>
+          <select class="form-select" id="da-wu-section">
+            <option>Results section</option><option>Discussion of findings</option><option>Abstract findings</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runData('writeup')" id="btn-data-writeup">Write Up</button>
+      </div>
+    </div>
+
+    <div id="data-output"></div>
+  </div>
+</div>
+
+<!-- ===== MODELS ===== -->
+<div class="panel" id="panel-models">
+  <div class="panel-header">
+    <div class="panel-title">Research Models & Frameworks</div>
+    <div class="panel-desc">Build theoretical frameworks, conceptual models, and research design structures.</div>
+  </div>
+  <div class="tab-row">
+    <div class="tab active" onclick="switchTab('models','conceptual')">Conceptual Model</div>
+    <div class="tab" onclick="switchTab('models','theoretical')">Theoretical Framework</div>
+    <div class="tab" onclick="switchTab('models','design')">Research Design</div>
+  </div>
+  <div class="panel-body">
+    <div id="models-conceptual">
+      <div class="form-group">
+        <label class="form-label">Research topic & variables</label>
+        <textarea class="form-textarea" id="m-vars" rows="2" placeholder="e.g. Independent: digital literacy, Mediator: self-efficacy, Dependent: academic performance, Moderator: socioeconomic status"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Discipline</label>
+          <input class="form-input" id="m-disc" placeholder="e.g. Educational psychology"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Model type</label>
+          <select class="form-select" id="m-type">
+            <option>Mediation model</option><option>Moderation model</option><option>Path model</option>
+            <option>Systems model</option><option>Structural equation model</option><option>Process model (Hayes)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hypotheses or expected relationships</label>
+        <textarea class="form-textarea" id="m-hyp" rows="2" placeholder="e.g. H1: digital literacy positively predicts self-efficacy; H2: self-efficacy mediates the effect on performance"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runModel('conceptual')" id="btn-m-conceptual">Build Model Description</button>
+      </div>
+    </div>
+
+    <div id="models-theoretical" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Research topic</label>
+        <textarea class="form-textarea" id="m-th-topic" rows="2" placeholder="e.g. Organisational change resistance in digital transformation initiatives"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Discipline</label>
+          <input class="form-input" id="m-th-disc" placeholder="e.g. Organisational behaviour"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Existing theories you're drawing on (optional)</label>
+          <input class="form-input" id="m-th-theories" placeholder="e.g. Kotter's 8-step model, TAM"/>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runModel('theoretical')" id="btn-m-theoretical">Build Framework</button>
+      </div>
+    </div>
+
+    <div id="models-design" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Research questions</label>
+        <textarea class="form-textarea" id="m-rd-rq" rows="2" placeholder="List your RQs..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Discipline</label>
+          <input class="form-input" id="m-rd-disc" placeholder="e.g. Public health"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Paradigm preference</label>
+          <select class="form-select" id="m-rd-paradigm">
+            <option>Quantitative</option><option>Qualitative</option><option>Mixed methods</option><option>Unsure — advise me</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runModel('design')" id="btn-m-design">Design Research Plan</button>
+      </div>
+    </div>
+
+    <div id="models-output"></div>
+  </div>
+</div>
+
+<!-- ===== STATS ===== -->
+<div class="panel" id="panel-stats">
+  <div class="panel-header">
+    <div class="panel-title">Statistics & Methods</div>
+    <div class="panel-desc">Choose the right test, plan sample sizes, check assumptions, write up methods sections.</div>
+  </div>
+  <div class="tab-row">
+    <div class="tab active" onclick="switchTab('stats','choose')">Choose a Test</div>
+    <div class="tab" onclick="switchTab('stats','power')">Power & Sample Size</div>
+    <div class="tab" onclick="switchTab('stats','methods')">Write Methods Section</div>
+  </div>
+  <div class="panel-body">
+    <div id="stats-choose">
+      <div class="form-group">
+        <label class="form-label">Describe your research question & data</label>
+        <textarea class="form-textarea" id="st-rq" rows="3" placeholder="e.g. I want to compare mean test scores between 3 teaching methods (groups of ~30 each). DV is continuous, normally distributed. Groups are independent."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Discipline</label>
+          <input class="form-input" id="st-disc" placeholder="e.g. Education research"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Software</label>
+          <select class="form-select" id="st-software">
+            <option>Python</option><option>R</option><option>SPSS</option><option>Stata</option><option>Any</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runStats('choose')" id="btn-st-choose">Recommend Test</button>
+      </div>
+    </div>
+
+    <div id="stats-power" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Describe the analysis & expected effect</label>
+        <textarea class="form-textarea" id="st-pw-desc" rows="3" placeholder="e.g. Two-group t-test. Expected medium effect size (Cohen's d ≈ 0.5). I want 80% power at α=0.05. How many participants per group?"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runStats('power')" id="btn-st-power">Calculate Power</button>
+      </div>
+    </div>
+
+    <div id="stats-methods" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Describe your study design & analysis</label>
+        <textarea class="form-textarea" id="st-meth-desc" rows="4" placeholder="e.g. Online survey of 312 adults. Measured anxiety (GAD-7) and screen time (hours/day). Ran Pearson correlation, then hierarchical regression controlling for age and sex. Checked normality with Shapiro-Wilk."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Discipline / journal style</label>
+          <input class="form-input" id="st-meth-disc" placeholder="e.g. Psychology (APA)"/>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runStats('methods')" id="btn-st-methods">Write Methods Section</button>
+      </div>
+    </div>
+
+    <div id="stats-output"></div>
+  </div>
+</div>
+
+</div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+// ─── State ───
+let apiKey = localStorage.getItem('scholarium_key') || '';
+let chatHistory = [];
+let pdfFiles = [];
+const tabStates = {};
+
+if (apiKey) {
+  document.getElementById('api-key-input').value = apiKey;
+  updateApiStatus();
+}
+
+// ─── API Key ───
+function saveKey(val) {
+  apiKey = val.trim();
+  localStorage.setItem('scholarium_key', apiKey);
+  updateApiStatus();
+}
+function updateApiStatus() {
+  const el = document.getElementById('api-status');
+  if (apiKey.startsWith('sk-ant-')) {
+    el.textContent = '✓ Key saved locally';
+    el.className = 'api-status ok';
+  } else if (apiKey.length > 0) {
+    el.textContent = 'Key format looks wrong';
+    el.className = 'api-status';
+  } else {
+    el.textContent = 'Not set — enter key above';
+    el.className = 'api-status';
+  }
+}
+
+// ─── Navigation ───
+function showPanel(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ─── Tabs ───
+function switchTab(panel, tab) {
+  const btn = event.currentTarget;
+  btn.closest('.tab-row').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  // hide all sibling content divs
+  const prefix = panel + '-';
+  document.querySelectorAll('[id^="' + prefix + '"]').forEach(el => {
+    if (!el.id.includes('output') && !el.classList.contains('tab-row') && !el.classList.contains('panel-header')) {
+      el.style.display = 'none';
+    }
+  });
+  const target = document.getElementById(panel + '-' + tab);
+  if (target) target.style.display = '';
+}
+
+// ─── API call ───
+async function callClaude(systemPrompt, userContent, streaming_cb) {
+  if (!apiKey) { alert('Please enter your Anthropic API key in the sidebar.'); return null; }
+  const messages = [{ role: 'user', content: userContent }];
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1500,
+    system: systemPrompt,
+    messages
+  };
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
+  ,  body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'API error ' + res.status);
+  }
+  const data = await res.json();
+  return data.content?.map(c => c.text || '').join('') || '';
+}
+
+// ─── Chat API (with history) ───
+async function callChat(messages) {
+  if (!apiKey) { alert('Please enter your Anthropic API key in the sidebar.'); return null; }
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1500,
+      system: 'You are an expert academic research assistant. You have deep knowledge across disciplines including research methodology, statistics, academic writing, and theoretical frameworks. Provide thoughtful, rigorous, and practically useful advice. Be concise but thorough.',
+      messages
+    })
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>{}); throw new Error(e?.error?.message || 'API error'); }
+  const data = await res.json();
+  return data.content?.map(c => c.text || '').join('') || '';
+}
+
+// ─── Output helpers ───
+function showOutput(containerId, text, label) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = `
+    <div class="output-card">
+      <div class="output-card-header">
+        <span class="output-card-title">${label || 'Output'}</span>
+        <div class="output-card-actions">
+          <button class="btn btn-ghost" style="padding:3px 10px;font-size:11px" onclick="copyText('${containerId}-body')">Copy</button>
+        </div>
+      </div>
+      <div class="output-body" id="${containerId}-body">${escHtml(text)}</div>
+    </div>`;
+}
+function showLoading(containerId) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = `<div class="output-card"><div class="output-body empty"><span class="spinner"></span> Generating…</div></div>`;
+}
+function clearOutput(id) { document.getElementById(id).innerHTML = ''; }
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function copyText(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  navigator.clipboard.writeText(el.innerText);
+  const btn = el.closest('.output-card').querySelector('.btn-ghost');
+  if (btn) { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1500); }
+}
+function setBtn(id, loading) {
+  const b = document.getElementById(id);
+  if (!b) return;
+  b.disabled = loading;
+  b.innerHTML = loading ? '<span class="spinner"></span>Working…' : b.dataset.label || b.textContent.replace(/Working…/,'').trim() || 'Generate';
+  if (!loading && !b.dataset.label) b.dataset.label = b.textContent;
+}
+
+// ─── Write ───
+async function runWrite(mode) {
+  const btnId = 'btn-write-' + mode;
+  setBtn(btnId, true);
+  showLoading('write-output');
+  try {
+    let system, user;
+    if (mode === 'draft') {
+      const section = document.getElementById('w-section').value;
+      const disc = document.getElementById('w-discipline').value;
+      const journal = document.getElementById('w-journal').value;
+      const topic = document.getElementById('w-topic').value;
+      const points = document.getElementById('w-points').value;
+      system = `You are an expert academic writing assistant. Draft scholarly text in the style of ${journal} journals.`;
+      user = `Write a ${section} section for an academic paper in ${disc}.
+Topic/thesis: ${topic}
+Key points to cover: ${points}
+Style: ${journal}
+
+Write a polished, publication-quality draft. Use appropriate hedging language and academic register. Do not include [brackets] or meta-commentary about the draft.`;
+    } else if (mode === 'improve') {
+      const text = document.getElementById('w-improve-text').value;
+      const goal = document.getElementById('w-improve-goal').value;
+      const disc = document.getElementById('w-improve-disc').value;
+      system = `You are an expert academic editor specialising in ${disc} writing.`;
+      user = `Improve this academic text. Goal: ${goal}\n\nOriginal:\n${text}\n\nProvide: (1) Revised text (2) Brief list of key changes made.`;
+    } else if (mode === 'abstract') {
+      const title = document.getElementById('w-abs-title').value;
+      const bg = document.getElementById('w-abs-bg').value;
+      const method = document.getElementById('w-abs-method').value;
+      const findings = document.getElementById('w-abs-findings').value;
+      const style = document.getElementById('w-abs-style').value;
+      system = `You are an expert academic editor. Write polished academic abstracts.`;
+      user = `Write a ${style} abstract (150–250 words) for:\nTitle: ${title}\nBackground: ${bg}\nMethods: ${method}\nFindings: ${findings}\n\nNo citations, no abbreviations unless defined. End with significance statement.`;
+    } else {
+      const claim = document.getElementById('w-arg-claim').value;
+      const evidence = document.getElementById('w-arg-evidence').value;
+      const disc = document.getElementById('w-arg-disc').value;
+      system = `You are a rigorous academic peer reviewer in ${disc}.`;
+      user = `Analyse and strengthen this argument.\nClaim: ${claim}\nEvidence: ${evidence}\n\nProvide: (1) Strengths (2) Weaknesses/gaps (3) Top 3 counter-arguments (4) Suggestions to strengthen (5) A refined thesis statement.`;
+    }
+    const result = await callClaude(system, user);
+    showOutput('write-output', result, mode.charAt(0).toUpperCase() + mode.slice(1) + ' Output');
+  } catch(e) { showOutput('write-output', 'Error: ' + e.message, 'Error'); }
+  setBtn(btnId, false);
+}
+
+// ─── Outline ───
+async function runOutline() {
+  setBtn('btn-outline', true);
+  showLoading('outline-output');
+  try {
+    const type = document.getElementById('o-type').value;
+    const disc = document.getElementById('o-disc').value;
+    const length = document.getElementById('o-length').value;
+    const topic = document.getElementById('o-topic').value;
+    const rq = document.getElementById('o-rq').value;
+    const result = await callClaude(
+      `You are an expert academic writing consultant.`,
+      `Create a detailed hierarchical outline for a ${type} in ${disc}.\nTopic: ${topic}\nLength: ${length}\nResearch questions: ${rq || 'Not specified'}\n\nProvide numbered sections and sub-sections. For each section include 2–3 bullet points describing what to cover. Use the standard structure for this discipline and paper type.`
+    );
+    showOutput('outline-output', result, 'Outline');
+  } catch(e) { showOutput('outline-output', 'Error: ' + e.message, 'Error'); }
+  setBtn('btn-outline', false);
+}
+
+// ─── Lit Review ───
+async function runLit(mode) {
+  const btnId = 'btn-lit-' + mode;
+  setBtn(btnId, true);
+  showLoading('lit-output');
+  try {
+    let prompt;
+    if (mode === 'structure') {
+      prompt = `Generate a thematic structure for a literature review.\nTopic: ${document.getElementById('lit-topic').value}\nDiscipline: ${document.getElementById('lit-disc').value}\nScope: ${document.getElementById('lit-scope').value}\nResearch gap: ${document.getElementById('lit-gap').value}\n\nProvide: (1) 4–6 recommended themes with descriptions (2) Narrative arc from existing work to gap (3) 5 Boolean search query strings`;
+    } else if (mode === 'synthesise') {
+      prompt = `Synthesise these source notes into a coherent narrative for a literature review.\nThesis: ${document.getElementById('lit-thesis').value}\n\nSources:\n${document.getElementById('lit-sources').value}\n\nProvide a synthesised paragraph that groups sources by theme, shows agreement and disagreement, and builds toward the thesis.`;
+    } else {
+      prompt = `Identify research gaps from this literature summary.\nStudy focus: ${document.getElementById('lit-focus').value}\n\nExisting literature:\n${document.getElementById('lit-existing').value}\n\nProvide: (1) Key themes in existing literature (2) Specific gaps and under-explored areas (3) Contradictions or debates (4) How your focus area addresses a gap.`;
+    }
+    const result = await callClaude('You are an expert academic research librarian and literature review specialist.', prompt);
+    showOutput('lit-output', result, 'Literature Review — ' + mode);
+  } catch(e) { showOutput('lit-output', 'Error: ' + e.message, 'Error'); }
+  setBtn(btnId, false);
+}
+
+// ─── Citation ───
+async function runCite() {
+  setBtn('btn-cite', true);
+  showLoading('cite-output');
+  try {
+    const input = document.getElementById('cite-input').value;
+    const style = document.getElementById('cite-style').value;
+    const types = document.getElementById('cite-types').value;
+    const result = await callClaude(
+      'You are an expert academic librarian and citation specialist.',
+      `Citation style: ${style}\nSource types: ${types || 'various'}\n\nInput:\n${input}\n\nFormat each reference correctly in ${style}. Note any missing information. If asked a question, answer with a formatted example.`
+    );
+    showOutput('cite-output', result, 'Citations — ' + style);
+  } catch(e) { showOutput('cite-output', 'Error: ' + e.message, 'Error'); }
+  setBtn('btn-cite', false);
+}
+
+// ─── Search ───
+async function runSearch() {
+  setBtn('btn-search', true);
+  showLoading('search-output');
+  try {
+    const result = await callClaude(
+      'You are an expert research librarian specialising in systematic search strategies.',
+      `Create a comprehensive search strategy for: ${document.getElementById('search-topic').value}\nDatabases: ${document.getElementById('search-db').value}\nTime scope: ${document.getElementById('search-scope').value}\nCriteria: ${document.getElementById('search-criteria').value}\n\nProvide: (1) Full Boolean query strings formatted for each database (2) MeSH/subject headings if applicable (3) Alternative search terms and synonyms (4) PRISMA-style inclusion/exclusion criteria table (5) Suggested screening process.`
+    );
+    showOutput('search-output', result, 'Search Strategy');
+  } catch(e) { showOutput('search-output', 'Error: ' + e.message, 'Error'); }
+  setBtn('btn-search', false);
+}
+
+// ─── PDF ───
+function handlePdfUpload(event) {
+  pdfFiles = Array.from(event.target.files);
+  const listEl = document.getElementById('pdf-file-list');
+  if (pdfFiles.length === 0) { listEl.textContent = ''; return; }
+  listEl.innerHTML = pdfFiles.map(f => `<span class="tag tag-green" style="margin-right:6px">📄 ${f.name}</span>`).join('');
+}
+
+async function runPdf() {
+  if (pdfFiles.length === 0) { alert('Please upload at least one PDF.'); return; }
+  setBtn('btn-pdf', true);
+  showLoading('pdf-output');
+  const task = document.getElementById('pdf-task').value;
+  const instructions = document.getElementById('pdf-instructions').value;
+  try {
+    const fileContents = await Promise.all(pdfFiles.map(f => {
+      return new Promise((res, rej) => {
+        const reader = new FileReader();
+        reader.onload = () => res({ name: f.name, data: reader.result.split(',')[1] });
+        reader.onerror = () => rej(new Error('Could not read ' + f.name));
+        reader.readAsDataURL(f);
+      });
+    }));
+    const content = fileContents.map(f => ({
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data: f.data },
+      title: f.name
+    }));
+    content.push({ type: 'text', text: `Task: ${task}\n${instructions ? 'Additional instructions: ' + instructions : ''}` });
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system: 'You are an expert academic research analyst. Analyse the provided academic paper(s) thoroughly and rigorously.',
+        messages: [{ role: 'user', content }]
+      })
+    });
+    if (!res.ok) { const e = await res.json().catch(()=>{}); throw new Error(e?.error?.message || 'API error'); }
+    const data = await res.json();
+    const text = data.content?.map(c => c.text || '').join('') || '';
+    showOutput('pdf-output', text, 'PDF Analysis — ' + task.split('—')[0].trim());
+  } catch(e) { showOutput('pdf-output', 'Error: ' + e.message, 'Error'); }
+  setBtn('btn-pdf', false);
+}
+
+// ─── Chat ───
+function chatKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+}
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+function addChatMsg(role, content) {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `<div class="msg-avatar">${role === 'user' ? 'U' : 'S'}</div><div class="msg-content">${escHtml(content)}</div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+function addThinking() {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = 'thinking-msg';
+  div.innerHTML = `<div class="msg-avatar">S</div><div class="msg-content"><div class="thinking"><span></span><span></span><span></span></div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+async function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  if (!apiKey) { alert('Please enter your API key.'); return; }
+  inp.value = '';
+  inp.style.height = 'auto';
+  addChatMsg('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  addThinking();
+  document.getElementById('btn-chat').disabled = true;
+  try {
+    const reply = await callChat(chatHistory);
+    document.getElementById('thinking-msg')?.remove();
+    addChatMsg('ai', reply);
+    chatHistory.push({ role: 'assistant', content: reply });
+  } catch(e) {
+    document.getElementById('thinking-msg')?.remove();
+    addChatMsg('ai', 'Error: ' + e.message);
+  }
+  document.getElementById('btn-chat').disabled = false;
+}
+function clearChat() {
+  chatHistory = [];
+  document.getElementById('chat-messages').innerHTML = `<div class="msg ai"><div class="msg-avatar">S</div><div class="msg-content">Chat cleared. How can I help with your research?</div></div>`;
+}
+
+// ─── Data ───
+async function runData(mode) {
+  const btnId = 'btn-data-' + mode;
+  setBtn(btnId, true);
+  showLoading('data-output');
+  try {
+    let system, user;
+    if (mode === 'plan') {
+      system = 'You are an expert research methodologist and statistician.';
+      user = `Create a detailed analysis plan.\nRQ: ${document.getElementById('da-rq').value}\nData: ${document.getElementById('da-data').value}\nDesign: ${document.getElementById('da-design').value}\nSoftware: ${document.getElementById('da-software').value}\n\nProvide: (1) Recommended statistical approach with justification (2) Step-by-step analysis workflow (3) How to check assumptions (4) How to handle missing data (5) How to report results.`;
+    } else if (mode === 'code') {
+      system = 'You are an expert data scientist and statistician.';
+      user = `Write ${document.getElementById('da-code-lang').value} code for: ${document.getElementById('da-code-task').value}\nStyle: ${document.getElementById('da-code-style').value}\n\nProvide clean, runnable code with explanatory comments.`;
+    } else if (mode === 'interpret') {
+      system = 'You are an expert statistician and academic writing consultant.';
+      user = `Interpret these statistical results.\nTest used: ${document.getElementById('da-test').value}\nContext: ${document.getElementById('da-context').value}\n\nOutput:\n${document.getElementById('da-results').value}\n\nExplain: (1) What each statistic means (2) Statistical significance and practical significance (3) Effect size interpretation (4) What you can and cannot conclude (5) Any concerns or limitations.`;
+    } else {
+      system = 'You are an expert academic writer specialising in empirical research.';
+      user = `Write up these findings for a ${document.getElementById('da-wu-style').value} paper.\nSection: ${document.getElementById('da-wu-section').value}\n\nResults:\n${document.getElementById('da-wu-results').value}\n\nWrite a polished, publication-ready passage with appropriate statistical reporting format.`;
+    }
+    const result = await callClaude(system, user);
+    showOutput('data-output', result, 'Data Analysis — ' + mode);
+  } catch(e) { showOutput('data-output', 'Error: ' + e.message, 'Error'); }
+  setBtn(btnId, false);
+}
+
+// ─── Models ───
+async function runModel(mode) {
+  const btnId = 'btn-m-' + mode;
+  setBtn(btnId, true);
+  showLoading('models-output');
+  try {
+    let system, user;
+    if (mode === 'conceptual') {
+      system = 'You are an expert in research methodology and structural equation modelling.';
+      user = `Build a conceptual model description.\nVariables: ${document.getElementById('m-vars').value}\nDiscipline: ${document.getElementById('m-disc').value}\nModel type: ${document.getElementById('m-type').value}\nHypotheses: ${document.getElementById('m-hyp').value}\n\nProvide: (1) Full description of the conceptual model (2) Diagram instructions (how to draw it — boxes, arrows, labels) (3) Formal hypothesis statements (4) How to test each path (5) Expected direction of relationships with justification.`;
+    } else if (mode === 'theoretical') {
+      system = 'You are an expert in academic theory and research frameworks.';
+      user = `Build a theoretical framework.\nTopic: ${document.getElementById('m-th-topic').value}\nDiscipline: ${document.getElementById('m-th-disc').value}\nExisting theories: ${document.getElementById('m-th-theories').value || 'Open to suggestions'}\n\nProvide: (1) Recommended theoretical foundation(s) with rationale (2) How the theories integrate (3) Core constructs and definitions (4) Gaps the framework addresses (5) How to present this framework in the paper.`;
+    } else {
+      system = 'You are an expert research methodologist.';
+      user = `Design a research plan.\nResearch questions: ${document.getElementById('m-rd-rq').value}\nDiscipline: ${document.getElementById('m-rd-disc').value}\nParadigm preference: ${document.getElementById('m-rd-paradigm').value}\n\nProvide: (1) Recommended research paradigm and design (2) Data collection methods (3) Sampling strategy (4) Analysis approach (5) How to ensure validity/reliability (6) Timeline structure.`;
+    }
+    const result = await callClaude(system, user);
+    showOutput('models-output', result, 'Model — ' + mode);
+  } catch(e) { showOutput('models-output', 'Error: ' + e.message, 'Error'); }
+  setBtn(btnId, false);
+}
+
+// ─── Stats ───
+async function runStats(mode) {
+  const btnId = 'btn-st-' + mode;
+  setBtn(btnId, true);
+  showLoading('stats-output');
+  try {
+    let system = 'You are an expert statistician and research methodologist.', user;
+    if (mode === 'choose') {
+      user = `Recommend the right statistical test.\n${document.getElementById('st-rq').value}\nDiscipline: ${document.getElementById('st-disc').value}\nSoftware: ${document.getElementById('st-software').value}\n\nProvide: (1) Recommended primary test with justification (2) Assumptions to check and how (3) Alternative tests if assumptions fail (4) Code snippet for the recommended test.`;
+    } else if (mode === 'power') {
+      user = `${document.getElementById('st-pw-desc').value}\n\nProvide: (1) Required sample size calculation (2) Explanation of inputs (3) Sensitivity analysis for different effect sizes (4) How to report this in a methods section.`;
+    } else {
+      user = `Write a methods section for: ${document.getElementById('st-meth-desc').value}\nStyle: ${document.getElementById('st-meth-disc').value}\n\nWrite a publication-ready methods section with correct statistical terminology and reporting standards for this discipline.`;
+    }
+    const result = await callClaude(system, user);
+    showOutput('stats-output', result, 'Statistics — ' + mode);
+  } catch(e) { showOutput('stats-output', 'Error: ' + e.message, 'Error'); }
+  setBtn(btnId, false);
+}
+</script>
+</body>
+</html>
